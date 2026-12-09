@@ -101,7 +101,7 @@ def get_example_data_default_path():
     "Shows detailed logs about the application startup and operation.",
 )
 @click.version_option(
-    version="1.0.0", message="Image Matching WebUI Version %(version)s"
+    package_name="imcui", message="Image Matching WebUI Version %(version)s"
 )
 def main(
     server_name, server_port, config, example_data_root, download_examples, verbose

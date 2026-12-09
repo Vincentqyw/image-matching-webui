@@ -1,214 +1,269 @@
+"""Python HTTP client and CLI helper for the Image Matching WebUI REST API."""
+
 import argparse
 import base64
+import json
 import os
-import pickle
+from pathlib import Path
 import time
-from typing import Dict, List
+from typing import Any, Dict, List, Optional, Sequence, Union
 
 import cv2
 import numpy as np
 import requests
 
-ENDPOINT = "http://127.0.0.1:8001"
-if "REMOTE_URL_RAILWAY" in os.environ:
-    ENDPOINT = os.environ["REMOTE_URL_RAILWAY"]
-
-print(f"API ENDPOINT: {ENDPOINT}")
-
+DEFAULT_ENDPOINT = os.environ.get("REMOTE_URL_RAILWAY", "http://127.0.0.1:8001")
+ENDPOINT = DEFAULT_ENDPOINT
 API_VERSION = f"{ENDPOINT}/version"
 API_URL_MATCH = f"{ENDPOINT}/v1/match"
 API_URL_EXTRACT = f"{ENDPOINT}/v1/extract"
 
+_ARRAY_KEYS = {
+    "keypoints0",
+    "keypoints1",
+    "keypoints0_orig",
+    "keypoints1_orig",
+    "mkeypoints0",
+    "mkeypoints1",
+    "mkeypoints0_orig",
+    "mkeypoints1_orig",
+    "mmkeypoints0_orig",
+    "mmkeypoints1_orig",
+    "mconf",
+    "mmconf",
+    "H",
+    "original_size0",
+    "original_size1",
+    "new_size0",
+    "new_size1",
+    "scale0",
+    "scale1",
+}
 
-def read_image(path: str) -> str:
-    """
-    Read an image from a file, encode it as a JPEG and then as a base64 string.
 
-    Args:
-        path (str): The path to the image to read.
+def encode_image_to_base64(
+    image_or_path: Union[str, Path, np.ndarray],
+    grayscale: bool = False,
+) -> str:
+    """Encode an image path or RGB/grayscale NumPy array as lossless PNG base64."""
+    if isinstance(image_or_path, (str, Path)):
+        img = cv2.imread(
+            str(image_or_path), cv2.IMREAD_GRAYSCALE if grayscale else cv2.IMREAD_COLOR
+        )
+        if img is None:
+            raise FileNotFoundError(f"Could not read image: {image_or_path}")
+    elif isinstance(image_or_path, np.ndarray):
+        img = (
+            cv2.cvtColor(image_or_path, cv2.COLOR_RGB2BGR)
+            if image_or_path.ndim == 3 and image_or_path.shape[2] == 3
+            else image_or_path
+        )
+    else:
+        raise TypeError(f"Unsupported image input type: {type(image_or_path).__name__}")
 
-    Returns:
-        str: The base64 encoded image.
-    """
-    # Read the image from the file
-    img = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
-
-    # Encode the image as a png, NO COMPRESSION!!!
-    retval, buffer = cv2.imencode(".png", img)
-
-    # Encode the JPEG as a base64 string
-    b64img = base64.b64encode(buffer).decode("utf-8")
-
-    return b64img
+    ok, buf = cv2.imencode(".png", img)
+    if not ok:
+        raise RuntimeError("Failed to encode image as PNG.")
+    return base64.b64encode(buf.tobytes()).decode("utf-8")
 
 
-def do_api_requests(url=API_URL_EXTRACT, **kwargs):
-    """
-    Helper function to send an API request to the image matching service.
+def read_image(path: str, grayscale: bool = True) -> str:
+    """Read an image file and return its PNG-encoded base64 string."""
+    return encode_image_to_base64(path, grayscale=grayscale)
 
-    Args:
-        url (str): The URL of the API endpoint to use. Defaults to the
-            feature extraction endpoint.
-        **kwargs: Additional keyword arguments to pass to the API.
 
-    Returns:
-        List[Dict[str, np.ndarray]]: A list of dictionaries containing the
-            extracted features. The keys are "keypoints", "descriptors", and
-            "scores", and the values are ndarrays of shape (N, 2), (N, ?),
-            and (N,), respectively.
-    """
-    # Set up the request body
-    reqbody = {
-        # List of image data base64 encoded
-        "data": [],
-        # List of maximum number of keypoints to extract from each image
-        "max_keypoints": [100, 100],
-        # List of timestamps for each image (not used?)
-        "timestamps": ["0", "1"],
-        # Whether to convert the images to grayscale
-        "grayscale": 0,
-        # List of image height and width
-        "image_hw": [[640, 480], [320, 240]],
-        # Type of feature to extract
-        "feature_type": 0,
-        # List of rotation angles for each image
-        "rotates": [0.0, 0.0],
-        # List of scale factors for each image
-        "scales": [1.0, 1.0],
-        # List of reference points for each image (not used)
-        "reference_points": [[640, 480], [320, 240]],
-        # Whether to binarize the descriptors
-        "binarize": True,
+def _to_numpy_dict(data: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        k: np.array(v) if k in _ARRAY_KEYS and isinstance(v, list) else v
+        for k, v in data.items()
     }
-    # Update the request body with the additional keyword arguments
-    reqbody.update(kwargs)
+
+
+class ImageMatchingClient:
+    """Lightweight client for the IMCUI FastAPI / Ray Serve REST API."""
+
+    def __init__(
+        self,
+        base_url: str = DEFAULT_ENDPOINT,
+        timeout: float = 60.0,
+        session: Optional[requests.Session] = None,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
+        self.session = session or requests.Session()
+
+    def _req(self, method: str, path: str, **kwargs: Any) -> Any:
+        resp = self.session.request(
+            method, f"{self.base_url}{path}", timeout=self.timeout, **kwargs
+        )
+        resp.raise_for_status()
+        return resp.json()
+
+    def health(self) -> Dict[str, Any]:
+        return self._req("GET", "/health")
+
+    def version(self) -> Dict[str, Any]:
+        return self._req("GET", "/version")
+
+    def list_matchers(self) -> Dict[str, Any]:
+        return self._req("GET", "/v1/matchers")
+
+    def match(
+        self,
+        path0: Union[str, Path],
+        path1: Union[str, Path],
+        *,
+        as_numpy: bool = True,
+        **params: Any,
+    ) -> Dict[str, Any]:
+        """Match two image files via ``POST /v1/match``."""
+        query = {k: v for k, v in params.items() if v is not None}
+        with open(path0, "rb") as f0, open(path1, "rb") as f1:
+            data = self._req(
+                "POST", "/v1/match", files={"image0": f0, "image1": f1}, params=query
+            )
+        return _to_numpy_dict(data) if as_numpy else data
+
+    def match_base64(
+        self,
+        image0: Union[str, Path, np.ndarray],
+        image1: Union[str, Path, np.ndarray],
+        *,
+        as_numpy: bool = True,
+        **params: Any,
+    ) -> Dict[str, Any]:
+        """Match two images via ``POST /v1/match/base64``."""
+        payload = {
+            "image0": encode_image_to_base64(image0),
+            "image1": encode_image_to_base64(image1),
+            **{k: v for k, v in params.items() if v is not None},
+        }
+        data = self._req("POST", "/v1/match/base64", json=payload)
+        return _to_numpy_dict(data) if as_numpy else data
+
+    def extract(
+        self,
+        images: Sequence[Union[str, Path, np.ndarray]],
+        *,
+        matcher: Optional[str] = None,
+        max_keypoints: Optional[List[int]] = None,
+        keypoint_threshold: Optional[float] = None,
+        binarize: bool = False,
+        include_images: bool = False,
+    ) -> List[Dict[str, Any]]:
+        """Extract local keypoints and descriptors via ``POST /v1/extract``."""
+        payload = {
+            "data": [encode_image_to_base64(img) for img in images],
+            "max_keypoints": max_keypoints or [],
+            "matcher": matcher,
+            "keypoint_threshold": keypoint_threshold,
+            "binarize": binarize,
+            "include_images": include_images,
+        }
+        return self._req("POST", "/v1/extract", json=payload)
+
+
+# Backward-compatible module helpers
+def do_api_requests(url: str = API_URL_EXTRACT, **kwargs: Any) -> Any:
     try:
-        # Send the request
-        r = requests.post(url, json=reqbody)
-        if r.status_code == 200:
-            # Return the response
-            return r.json()
-        else:
-            # Print an error message if the response code is not 200
-            print(f"Error: Response code {r.status_code} - {r.text}")
-    except Exception as e:
-        # Print an error message if an exception occurs
-        print(f"An error occurred: {e}")
+        r = requests.post(url, json=kwargs, timeout=60)
+        return r.json() if r.status_code == 200 else None
+    except Exception as exc:
+        print(f"An error occurred: {exc}")
+        return None
 
 
-def send_request_match(path0: str, path1: str) -> Dict[str, np.ndarray]:
-    """
-    Send a request to the API to generate a match between two images.
-
-    Args:
-        path0 (str): The path to the first image.
-        path1 (str): The path to the second image.
-
-    Returns:
-        Dict[str, np.ndarray]: A dictionary containing the generated matches.
-            The keys are "keypoints0", "keypoints1", "matches0", and "matches1",
-            and the values are ndarrays of shape (N, 2), (N, 2), (N, 2), and
-            (N, 2), respectively.
-    """
-    files = {"image0": open(path0, "rb"), "image1": open(path1, "rb")}
+def send_request_match(
+    path0: str, path1: str, endpoint: str = ENDPOINT
+) -> Dict[str, np.ndarray]:
     try:
-        # TODO: replace files with post json
-        response = requests.post(API_URL_MATCH, files=files)
-        pred = {}
-        if response.status_code == 200:
-            pred = response.json()
-            for key in list(pred.keys()):
-                pred[key] = np.array(pred[key])
-        else:
-            print(f"Error: Response code {response.status_code} - {response.text}")
-    finally:
-        files["image0"].close()
-        files["image1"].close()
-    return pred
+        return ImageMatchingClient(base_url=endpoint).match(path0, path1)
+    except Exception as exc:
+        print(f"An error occurred: {exc}")
+        return {}
 
 
 def send_request_extract(
-    input_images: str, viz: bool = False
-) -> List[Dict[str, np.ndarray]]:
-    """
-    Send a request to the API to extract features from an image.
+    input_images: str, viz: bool = False, endpoint: str = ENDPOINT
+) -> Optional[List[Dict[str, Any]]]:
+    client = ImageMatchingClient(base_url=endpoint)
+    resp = client.extract([input_images], binarize=True, include_images=viz)
+    if viz and resp and "image_orig" in resp[0]:
+        from ..hloc.utils.viz import plot_keypoints
+        from ..ui.viz import fig2im, plot_images
 
-    Args:
-        input_images (str): The path to the image.
-
-    Returns:
-        List[Dict[str, np.ndarray]]: A list of dictionaries containing the
-            extracted features. The keys are "keypoints", "descriptors", and
-            "scores", and the values are ndarrays of shape (N, 2), (N, 128),
-            and (N,), respectively.
-    """
-    image_data = read_image(input_images)
-    inputs = {
-        "data": [image_data],
-    }
-    response = do_api_requests(
-        url=API_URL_EXTRACT,
-        **inputs,
-    )
-    # breakpoint()
-    # print("Keypoints detected: {}".format(len(response[0]["keypoints"])))
-
-    # draw matching, debug only
-    if viz:
-        from hloc.utils.viz import plot_keypoints
-        from ui.viz import fig2im, plot_images
-
-        kpts = np.array(response[0]["keypoints_orig"])
-        if "image_orig" in response[0].keys():
-            img_orig = np.array(["image_orig"])
-
-            output_keypoints = plot_images([img_orig], titles="titles", dpi=300)
-            plot_keypoints([kpts])
-            output_keypoints = fig2im(output_keypoints)
-            cv2.imwrite(
-                "demo_match.jpg",
-                output_keypoints[:, :, ::-1].copy(),  # RGB -> BGR
-            )
-    return response
+        fig = plot_images(
+            [np.array(resp[0]["image_orig"], dtype=np.uint8)],
+            titles=["Keypoints"],
+            dpi=300,
+        )
+        plot_keypoints([np.array(resp[0]["keypoints_orig"])])
+        cv2.imwrite("demo_extract.jpg", fig2im(fig)[:, :, ::-1].copy())
+    return resp
 
 
-def get_api_version():
+def get_api_version(endpoint: str = ENDPOINT) -> Optional[str]:
     try:
-        response = requests.get(API_VERSION).json()
-        print("API VERSION: {}".format(response["version"]))
-    except Exception as e:
-        print(f"An error occurred: {e}")
+        ver = ImageMatchingClient(base_url=endpoint).version()["version"]
+        print(f"API VERSION: {ver}")
+        return ver
+    except Exception as exc:
+        print(f"An error occurred: {exc}")
+        return None
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="CLI client for Image Matching WebUI API."
+    )
+    parser.add_argument("--url", default=DEFAULT_ENDPOINT)
+    parser.add_argument(
+        "--mode", choices=["match", "extract", "matchers", "health"], default="match"
+    )
+    parser.add_argument("--image0")
+    parser.add_argument("--image1")
+    parser.add_argument("--matcher", default=None)
+    parser.add_argument("--max-keypoints", type=int, default=None)
+    parser.add_argument("--out", type=Path, default=None)
+    args = parser.parse_args()
+
+    client = ImageMatchingClient(base_url=args.url)
+    t0 = time.time()
+    if args.mode == "health":
+        result: Any = client.health()
+    elif args.mode == "matchers":
+        result = client.list_matchers()
+    elif args.mode == "extract":
+        if not args.image0:
+            parser.error("--image0 is required for extract mode")
+        result = client.extract(
+            [args.image0],
+            matcher=args.matcher,
+            max_keypoints=[args.max_keypoints] if args.max_keypoints else None,
+        )
+    else:
+        if not args.image0 or not args.image1:
+            parser.error("--image0 and --image1 are required for match mode")
+        result = client.match(
+            args.image0,
+            args.image1,
+            matcher=args.matcher,
+            max_keypoints=args.max_keypoints,
+            as_numpy=False,
+        )
+
+    dt = time.time() - t0
+    if args.mode == "match":
+        print(
+            f"Matched in {dt:.3f}s | raw={result.get('num_raw_matches', 0)} "
+            f"| ransac={result.get('num_ransac_matches', 0)}"
+        )
+    else:
+        print(f"Completed '{args.mode}' in {dt:.3f}s")
+
+    if args.out:
+        args.out.write_text(json.dumps(result, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="Send images to the Image Matching WebUI API server."
-    )
-    parser.add_argument("--image0", required=True, help="Path to the first image")
-    parser.add_argument("--image1", required=True, help="Path to the second image")
-    args = parser.parse_args()
-
-    # get api version
-    get_api_version()
-
-    # request match
-    # for i in range(10):
-    #     t1 = time.time()
-    #     preds = send_request_match(args.image0, args.image1)
-    #     t2 = time.time()
-    #     print(
-    #         "Time cost1: {} seconds, matched: {}".format(
-    #             (t2 - t1), len(preds["mmkeypoints0_orig"])
-    #         )
-    #     )
-
-    # request extract
-    for i in range(1000):
-        t1 = time.time()
-        preds = send_request_extract(args.image0)
-        t2 = time.time()
-        print(f"Time cost2: {(t2 - t1)} seconds")
-
-    # dump preds
-    with open("preds.pkl", "wb") as f:
-        pickle.dump(preds, f)
+    main()

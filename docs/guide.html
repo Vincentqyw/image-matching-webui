@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>imcui — User &amp; Developer Guide</title>
+    <meta
+      name="description"
+      content="Installation, CLI options, architecture, configuration, and deployment guide for Image Matching WebUI."
+    />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="index.html">
+          <span class="brand-mark">IM</span>
+          <span class="brand-name">imcui</span>
+          <span class="ver-pill">v0.2.5</span>
+        </a>
+        <nav class="nav-primary" aria-label="Documentation">
+          <a href="index.html">Usage Stats</a>
+          <a class="active" href="guide.html">Guide</a>
+          <a href="api.html">API Reference</a>
+        </nav>
+        <div class="nav-utils">
+          <a href="https://github.com/Vincentqyw/image-matching-webui">GitHub</a>
+          <a href="https://huggingface.co/spaces/Realcat/image-matching-webui">HF Space</a>
+          <a href="https://pypi.org/project/imcui">PyPI</a>
+          <button class="theme-btn" id="theme-toggle" type="button" title="Toggle theme">☀</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="docs-shell">
+      <aside class="sidebar" aria-label="On this page">
+        <p class="sidebar-label">On This Page</p>
+        <ul class="toc-list">
+          <li><a href="#quickstart">Quick Start</a></li>
+          <li><a href="#cli">CLI Options</a></li>
+          <li><a href="#architecture">Pipelines &amp; Cache</a></li>
+          <li><a href="#configuration">Configuration</a></li>
+          <li><a href="#extending">Add a Matcher</a></li>
+          <li><a href="#deployment">Deployment</a></li>
+        </ul>
+        <div class="sidebar-card">
+          <strong>Need the REST or SDK docs?</strong>
+          <p>Explore <code>ImageMatchingAPI</code>, FastAPI routes, and <code>ImageMatchingClient</code>.</p>
+          <a class="sidebar-link" href="api.html">Open API Reference →</a>
+        </div>
+      </aside>
+
+      <main class="doc-content">
+        <header class="doc-header">
+          <p class="eyebrow">User &amp; Developer Guide</p>
+          <h1>Run &amp; extend <span class="accent-word">Image Matching WebUI</span></h1>
+          <p class="lede">
+            An interactive Gradio workbench, Python SDK, and FastAPI / Ray Serve REST API
+            for 40+ state-of-the-art sparse, semi-dense, and dense image matching algorithms (66+ enabled presets).
+          </p>
+        </header>
+
+        <section class="doc-section" id="quickstart">
+          <h2>Quick Start</h2>
+          <p class="section-sub">Choose your preferred install method. Requires Python 3.10–3.12.</p>
+
+          <div class="tabs" data-tabs>
+            <div class="tab-bar" role="tablist">
+              <button class="tab-btn active" role="tab" aria-selected="true">pip (Recommended)</button>
+              <button class="tab-btn" role="tab" aria-selected="false">From Source</button>
+              <button class="tab-btn" role="tab" aria-selected="false">Docker Compose</button>
+            </div>
+            <div class="tab-panel">
+              <div class="code-block">
+                <div class="code-head">
+                  <span class="code-lang">bash</span>
+                  <button class="copy-btn" type="button">Copy</button>
+                </div>
+                <pre><code data-lang="bash">pip install imcui
+imcui</code></pre>
+              </div>
+            </div>
+            <div class="tab-panel" hidden>
+              <div class="code-block">
+                <div class="code-head">
+                  <span class="code-lang">bash</span>
+                  <button class="copy-btn" type="button">Copy</button>
+                </div>
+                <pre><code data-lang="bash">git clone --recursive https://github.com/Vincentqyw/image-matching-webui.git
+cd image-matching-webui
+conda env create -f environment.yaml && conda activate imcui
+pip install -e .
+python app.py</code></pre>
+              </div>
+            </div>
+            <div class="tab-panel" hidden>
+              <div class="code-block">
+                <div class="code-head">
+                  <span class="code-lang">bash</span>
+                  <button class="copy-btn" type="button">Copy</button>
+                </div>
+                <pre><code data-lang="bash">docker pull vincentqin/image-matching-webui:latest
+docker-compose up webui   # WebUI at http://localhost:7860
+docker-compose up api     # REST API at http://localhost:8001/docs</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="callout">
+            <span>
+              Open <code>http://localhost:7860</code> for the Gradio WebUI, or
+              <code>http://localhost:8001/docs</code> for the interactive OpenAPI Swagger UI.
+            </span>
+          </div>
+        </section>
+
+        <section class="doc-section" id="cli">
+          <h2>Command Line Interface</h2>
+          <p class="section-sub">Launch the WebUI or pre-cache curated HardMatch, Fisheye, and Classic galleries.</p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Flag</th>
+                  <th>Default</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>--server-name</code> / <code>-s</code></td>
+                  <td><code>0.0.0.0</code></td>
+                  <td>Bind address for the Gradio server.</td>
+                </tr>
+                <tr>
+                  <td><code>--server-port</code> / <code>-p</code></td>
+                  <td><code>7860</code></td>
+                  <td>Port number for the WebUI server.</td>
+                </tr>
+                <tr>
+                  <td><code>--config</code> / <code>-c</code></td>
+                  <td>Auto-detected</td>
+                  <td>Custom YAML config (<code>./app.yaml</code> → <code>./config/app.yaml</code> → package default).</td>
+                </tr>
+                <tr>
+                  <td><code>--example-data-root</code> / <code>-d</code></td>
+                  <td>User cache</td>
+                  <td>Directory for Classic Sacre Coeur example pairs.</td>
+                </tr>
+                <tr>
+                  <td><code>--download-examples</code></td>
+                  <td><code>False</code></td>
+                  <td>Pre-download HardMatch, Fisheye, and Classic galleries and exit.</td>
+                </tr>
+                <tr>
+                  <td><code>--verbose</code> / <code>-v</code></td>
+                  <td><code>False</code></td>
+                  <td>Print resolved host, port, config, and example paths on startup.</td>
+                </tr>
+                <tr>
+                  <td><code>--version</code></td>
+                  <td>—</td>
+                  <td>Display installed <code>imcui</code> version and exit.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="doc-section" id="architecture">
+          <h2>Pipelines &amp; Memory Cache</h2>
+          <p class="section-sub">Built on a modular Hierarchical-Localization (<code>hloc</code>) core with GPU/CPU LRU caching.</p>
+
+          <div class="grid-2">
+            <div class="info-card">
+              <h3><span class="badge badge-get">SPARSE</span> Two-Stage Matching</h3>
+              <p>
+                <strong>1. Extract</strong> keypoints &amp; descriptors via <code>extract_features.extract()</code> (SuperPoint, DISK, ALIKED, XFeat, SIFT, RIPE++).<br /><br />
+                <strong>2. Match</strong> pairs via <code>match_features.match_images()</code> (LightGlue, FlexGlue, SuperGlue, IMP, NN-mutual).<br /><br />
+                <strong>3. Verify</strong> geometry with OpenCV USAC/MAGSAC or PoseLib LO-RANSAC.
+              </p>
+            </div>
+            <div class="info-card">
+              <h3><span class="badge badge-post">DENSE</span> End-to-End Matching</h3>
+              <p>
+                <strong>1. Joint inference</strong> via <code>match_dense.match_images()</code> (RoMa, RoMaV2, LoMa, EfficientLoFTR, MASt3R, DUSt3R, GlueStick).<br /><br />
+                <strong>2. Rescale</strong> matched coordinates or line segments back to original image resolution.<br /><br />
+                <strong>3. Cache</strong> loaded weights in <code>ModelCache</code> (WebUI) or <code>MatcherPool</code> (API) to prevent OOM.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="doc-section" id="configuration">
+          <h2>Configuration</h2>
+          <p class="section-sub">Declarative matcher registry in <code>imcui/config/app.yaml</code>.</p>
+          <div class="code-block">
+            <div class="code-head">
+              <span class="code-lang">yaml · imcui/config/app.yaml</span>
+              <button class="copy-btn" type="button">Copy</button>
+            </div>
+            <pre><code data-lang="yaml">matcher_zoo:
+  disk+lightglue:
+    matcher: disk-lightglue      # key in imcui/hloc/configs/matchers.py
+    feature: disk                # key in imcui/hloc/configs/extractors.py (sparse only)
+    standalone: false            # false = two-stage sparse pipeline
+    skip_ci: false
+    info:
+      name: DISK + LightGlue
+      source: "ICCV 2023"
+      github: https://github.com/cvg/LightGlue
+      paper: https://arxiv.org/pdf/2306.13643
+      display: true</code></pre>
+          </div>
+        </section>
+
+        <section class="doc-section" id="extending">
+          <h2>Add a Custom Matcher</h2>
+          <p class="section-sub">Five steps to integrate any upstream model without editing <code>imcui/third_party/</code>.</p>
+          <ol class="step-list">
+            <li>
+              <span class="step-num">01</span>
+              <div class="step-body">
+                <strong>Pin upstream repo as a submodule</strong>
+                <span>Run <code>git submodule add &lt;url&gt; imcui/third_party/&lt;Name&gt;</code>. Never edit submodule files directly.</span>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">02</span>
+              <div class="step-body">
+                <strong>Implement a BaseModel wrapper</strong>
+                <span>Add an extractor in <code>imcui/hloc/extractors/</code> or matcher in <code>imcui/hloc/matchers/</code> implementing <code>_init</code> and <code>_forward</code>.</span>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">03</span>
+              <div class="step-body">
+                <strong>Register model config defaults</strong>
+                <span>Add entries to <code>imcui/hloc/configs/extractors.py</code> and/or <code>matchers.py</code>.</span>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">04</span>
+              <div class="step-body">
+                <strong>Add to matcher_zoo</strong>
+                <span>Update <code>config/app.yaml</code> &amp; <code>imcui/config/app.yaml</code> using <code>&lt;Feature&gt; + &lt;Matcher&gt;</code> or <code>&lt;Model&gt; (&lt;Variant&gt;)</code> display grammar.</span>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">05</span>
+              <div class="step-body">
+                <strong>Host checkpoints &amp; verify</strong>
+                <span>Upload weights to <code>Realcat/imcui_checkpoints</code> on Hugging Face Hub and run <code>pytest tests/</code>.</span>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <section class="doc-section" id="deployment">
+          <h2>Deployment</h2>
+          <p class="section-sub">Serve locally with Uvicorn, scale across GPUs with Ray Serve, or deploy on Railway.</p>
+          <div class="tabs" data-tabs>
+            <div class="tab-bar" role="tablist">
+              <button class="tab-btn active" role="tab" aria-selected="true">FastAPI / Uvicorn</button>
+              <button class="tab-btn" role="tab" aria-selected="false">Ray Serve</button>
+              <button class="tab-btn" role="tab" aria-selected="false">Railway</button>
+            </div>
+            <div class="tab-panel">
+              <div class="code-block">
+                <div class="code-head">
+                  <span class="code-lang">bash</span>
+                  <button class="copy-btn" type="button">Copy</button>
+                </div>
+                <pre><code data-lang="bash">python -m imcui.api.server --host 0.0.0.0 --port 8001</code></pre>
+              </div>
+            </div>
+            <div class="tab-panel" hidden>
+              <div class="code-block">
+                <div class="code-head">
+                  <span class="code-lang">bash</span>
+                  <button class="copy-btn" type="button">Copy</button>
+                </div>
+                <pre><code data-lang="bash">python -m imcui.api.server --backend ray --config imcui/config/api.yaml</code></pre>
+              </div>
+            </div>
+            <div class="tab-panel" hidden>
+              <div class="code-block">
+                <div class="code-head">
+                  <span class="code-lang">bash · railway.toml</span>
+                  <button class="copy-btn" type="button">Copy</button>
+                </div>
+                <pre><code data-lang="bash"># Preconfigured startCommand in railway.toml
+python -m imcui.api.server</code></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer>
+      <span>Image Matching WebUI Documentation</span>
+      <span>
+        <a href="index.html">Usage Stats</a> ·
+        <a href="api.html">API Reference</a> ·
+        <a href="https://github.com/Vincentqyw/image-matching-webui">GitHub</a>
+      </span>
+    </footer>
+
+    <script src="docs.js"></script>
+  </body>
+</html>
