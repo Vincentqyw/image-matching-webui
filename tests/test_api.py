@@ -235,3 +235,25 @@ def test_fastapi_dynamic_matcher_and_config_isolation():
         assert r2.status_code == 200
         d2 = r2.json()
         assert len(d2["keypoints0_orig"]) > 50
+
+
+def test_viz_handles_2d_confidence_and_empty_keypoints():
+    from imcui.ui.viz import display_keypoints, draw_matches_core
+
+    img = np.zeros((120, 160, 3), dtype=np.uint8)
+    mk0 = np.array([[10.0, 20.0], [30.0, 40.0]])
+    mk1 = np.array([[15.0, 25.0], [35.0, 45.0]])
+    # OmniGlue and similar matchers emit (N, 1) confidence arrays
+    out = draw_matches_core(
+        mk0, mk1, img, img, np.array([[0.9], [0.4]]), titles=["0", "1"]
+    )
+    assert out.ndim == 3 and out.shape[2] == 3
+    empty = display_keypoints(
+        {
+            "image0_orig": img,
+            "image1_orig": img,
+            "keypoints0_orig": np.empty((0, 2)),
+            "keypoints1_orig": mk1,
+        }
+    )
+    assert empty.ndim == 3 and empty.shape[2] == 3

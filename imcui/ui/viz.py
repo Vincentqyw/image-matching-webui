@@ -360,7 +360,8 @@ def draw_matches_core(
 ) -> Optional[np.ndarray]:
     """Render matched keypoints and semi-transparent match lines via fast OpenCV compositing."""
     thr = 0.5
-    color = error_colormap(1 - np.asarray(conf), thr, alpha=0.1)
+    conf_1d = np.nan_to_num(np.asarray(conf, dtype=np.float32).reshape(-1), nan=0.0)
+    color = error_colormap(1 - conf_1d, thr, alpha=0.1)
     text = list(texts) if texts else [f"#Matches: {len(mkpts0)}"]
 
     if path:
@@ -381,26 +382,38 @@ def draw_matches_core(
     mk0 = np.asarray(mkpts0)
     mk1 = np.asarray(mkpts1)
 
-    if mk0.size and mk1.size and mk0.shape == mk1.shape:
-        pts0 = np.rint(mk0 * s0).astype(np.int32)
-        pts0[:, 1] += y_off
-        pts1 = np.rint(mk1 * s1).astype(np.int32)
-        pts1[:, 0] += x1_off
-        pts1[:, 1] += y_off
-        rgb_colors = np.clip(color[:, :3] * 255.0, 0, 255).astype(np.uint8)
+    if mk0.size and mk1.size:
+        mk0 = mk0.reshape(-1, 2)
+        mk1 = mk1.reshape(-1, 2)
+        if mk0.shape == mk1.shape:
+            pts0 = np.rint(mk0 * s0).astype(np.int32)
+            pts0[:, 1] += y_off
+            pts1 = np.rint(mk1 * s1).astype(np.int32)
+            pts1[:, 0] += x1_off
+            pts1[:, 1] += y_off
+            rgb_colors = np.clip(color[:, :3] * 255.0, 0, 255).astype(np.uint8)
+            if len(rgb_colors) != len(pts0):
+                rgb_colors = np.broadcast_to(
+                    rgb_colors[:1]
+                    if len(rgb_colors)
+                    else np.array([[0, 235, 90]], dtype=np.uint8),
+                    (len(pts0), 3),
+                )
 
-        # Draw match lines on an overlay and alpha-blend cleanly (keeps image details visible)
-        overlay = canvas.copy()
-        for (x0, y0), (x1, y1), col in zip(pts0, pts1, rgb_colors):
-            c = (int(col[0]), int(col[1]), int(col[2]))
-            cv2.line(overlay, (int(x0), int(y0)), (int(x1), int(y1)), c, 1, cv2.LINE_AA)
-        cv2.addWeighted(overlay, 0.35, canvas, 0.65, 0.0, dst=canvas)
+            # Draw match lines on an overlay and alpha-blend cleanly (keeps image details visible)
+            overlay = canvas.copy()
+            for (x0, y0), (x1, y1), col in zip(pts0, pts1, rgb_colors):
+                c = (int(col[0]), int(col[1]), int(col[2]))
+                cv2.line(
+                    overlay, (int(x0), int(y0)), (int(x1), int(y1)), c, 1, cv2.LINE_AA
+                )
+            cv2.addWeighted(overlay, 0.35, canvas, 0.65, 0.0, dst=canvas)
 
-        # Draw crisp keypoint dots on top
-        for (x0, y0), (x1, y1), col in zip(pts0, pts1, rgb_colors):
-            c = (int(col[0]), int(col[1]), int(col[2]))
-            cv2.circle(canvas, (int(x0), int(y0)), 2, c, -1, cv2.LINE_AA)
-            cv2.circle(canvas, (int(x1), int(y1)), 2, c, -1, cv2.LINE_AA)
+            # Draw crisp keypoint dots on top
+            for (x0, y0), (x1, y1), col in zip(pts0, pts1, rgb_colors):
+                c = (int(col[0]), int(col[1]), int(col[2]))
+                cv2.circle(canvas, (int(x0), int(y0)), 2, c, -1, cv2.LINE_AA)
+                cv2.circle(canvas, (int(x1), int(y1)), 2, c, -1, cv2.LINE_AA)
 
     if text:
         _draw_outlined_text(canvas, text, 14, y_off + 28)
@@ -433,8 +446,18 @@ def display_keypoints(pred: dict, titles: List[str] = []) -> np.ndarray:
     kpts0 = pred.get("keypoints0_orig")
     kpts1 = pred.get("keypoints1_orig")
     if kpts0 is not None and kpts1 is not None:
-        p0 = np.rint(np.asarray(kpts0) * s0).astype(np.int32)
-        p1 = np.rint(np.asarray(kpts1) * s1).astype(np.int32)
+        k0 = np.asarray(kpts0)
+        k1 = np.asarray(kpts1)
+        p0 = (
+            np.rint(k0.reshape(-1, 2) * s0).astype(np.int32)
+            if k0.size
+            else np.empty((0, 2), dtype=np.int32)
+        )
+        p1 = (
+            np.rint(k1.reshape(-1, 2) * s1).astype(np.int32)
+            if k1.size
+            else np.empty((0, 2), dtype=np.int32)
+        )
         dot_color = (0, 235, 90)
         for x, y in p0:
             cv2.circle(canvas, (int(x), int(y) + y_off), 2, dot_color, -1, cv2.LINE_AA)
