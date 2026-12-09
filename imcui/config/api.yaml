@@ -1,5 +1,8 @@
 service:
-  num_replicas: 4
+  # Max number of dynamically requested matchers to retain in memory
+  max_cached_models: 4
+  # Ray Serve deployment options (used when started with `--backend ray`)
+  num_replicas: 1
   ray_actor_options:
     num_cpus: 2.0
     num_gpus: 1.0

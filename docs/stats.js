@@ -18,7 +18,9 @@ const DAY = 86400000;
 
 const el = (id) => document.getElementById(id);
 const prefersDark = () =>
-  window.matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.dataset.theme
+    ? document.documentElement.dataset.theme === "dark"
+    : window.matchMedia("(prefers-color-scheme: dark)").matches;
 const colorAt = (index) =>
   PALETTE[index] ?? `hsl(${(index * 137.5) % 360}, 60%, 55%)`;
 
@@ -290,6 +292,10 @@ window
   .addEventListener("change", () => {
     if (model?.days.length) renderChart(model);
   });
+
+window.addEventListener("imcui-theme-change", () => {
+  if (model?.days.length) renderChart(model);
+});
 
 fetch(STATS_URL)
   .then((response) => {

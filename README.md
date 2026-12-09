@@ -1,36 +1,189 @@
-<!-- [![Contributors][contributors-shield]][contributors-url]
-[![Forks][forks-shield]][forks-url]
-[![Stargazers][stars-shield]][stars-url]
-[![Issues][issues-shield]][issues-url] -->
-
 <p align="center">
-  <h1 align="center"><br><ins>Image Matching WebUI</ins>
-  <br>Matching Keypoints between two images</h1>
+  <h1 align="center">Image Matching WebUI</h1>
+  <p align="center"><strong>Interactive Gradio Workbench, Python SDK &amp; REST API for SOTA Image Matching</strong></p>
 </p>
+
 <div align="center">
-  <a target="_blank" href="https://github.com/Vincentqyw/image-matching-webui/actions/workflows/release.yml"><img src="https://github.com/Vincentqyw/image-matching-webui/actions/workflows/release.yml/badge.svg" alt="PyPI Release"></a>
-  <a target="_blank" href='https://huggingface.co/spaces/Realcat/image-matching-webui'><img src='https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Spaces-blue'></a>
-  <a target="_blank" href="https://pypi.org/project/imcui"><img alt="PyPI - Version" src="https://img.shields.io/pypi/v/imcui?style=flat&logo=pypi&label=imcui&link=https%3A%2F%2Fpypi.org%2Fproject%2Fimcui"></a>
-  <a target="_blank" href="https://hub.docker.com/r/vincentqin/image-matching-webui"><img alt="Docker Image Version" src="https://img.shields.io/docker/v/vincentqin/image-matching-webui?sort=date&arch=amd64&logo=docker&label=imcui&link=https%3A%2F%2Fhub.docker.com%2Fr%2Fvincentqin%2Fimage-matching-webui"></a>
+  <a target="_blank" href="https://huggingface.co/spaces/Realcat/image-matching-webui"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Spaces-blue" alt="HF Space"></a>
+  <a target="_blank" href="https://pypi.org/project/imcui"><img alt="PyPI - Version" src="https://img.shields.io/pypi/v/imcui?style=flat&logo=pypi&label=imcui"></a>
+  <a target="_blank" href="https://hub.docker.com/r/vincentqin/image-matching-webui"><img alt="Docker Image Version" src="https://img.shields.io/docker/v/vincentqin/image-matching-webui?sort=date&arch=amd64&logo=docker&label=docker"></a>
   <a target="_blank" href="https://pepy.tech/projects/imcui"><img src="https://static.pepy.tech/badge/imcui" alt="PyPI Downloads"></a>
-  <a target="_blank" href="https://vincentqyw.github.io/image-matching-webui/"><img alt="Usage Stats" src="https://img.shields.io/badge/Usage-Stats-blue"></a>
+  <a target="_blank" href="https://github.com/Vincentqyw/image-matching-webui/actions/workflows/release.yml"><img src="https://github.com/Vincentqyw/image-matching-webui/actions/workflows/release.yml/badge.svg" alt="PyPI Release"></a>
+  <a target="_blank" href="https://vincentqyw.github.io/image-matching-webui/"><img alt="Docs & Usage Stats" src="https://img.shields.io/badge/Docs%20%26-Usage%20Stats-0284c7"></a>
   <a target="_blank" href="https://deepwiki.com/Vincentqyw/image-matching-webui"><img src="https://img.shields.io/badge/DeepWiki-imcui-blue.svg" alt="DeepWiki"></a>
 </div>
 
-## Description
+<p align="center">
+  <a href="#demo">Demo</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#python-sdk--rest-api">Python SDK &amp; API</a> ·
+  <a href="#command-line-interface">CLI</a> ·
+  <a href="#supported-algorithms">Algorithms</a> ·
+  <a href="https://vincentqyw.github.io/image-matching-webui/guide.html">Docs</a>
+</p>
 
-`Image Matching WebUI (IMCUI)` efficiently matches image pairs using multiple famous image matching algorithms. The tool features a Graphical User Interface (GUI) designed using [gradio](https://gradio.app/). You can effortlessly select two images and a matching algorithm and obtain a precise matching result.
-**Note**: the images source can be either local images or webcam images.
+---
 
-Try it on
-<a href='https://huggingface.co/spaces/Realcat/image-matching-webui'><img src='https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Spaces-blue'></a>
-<a target="_blank" href="https://lightning.ai/realcat/studios/image-matching-webui"><img src="https://pl-bolts-doc-images.s3.us-east-2.amazonaws.com/app-2/studio-badge.svg" alt="Open In Studio"/></a>
+## Overview
 
-Here is a demo of the tool:
+**Image Matching WebUI (`imcui`)** provides an interactive Gradio workbench, Python SDK, and FastAPI / Ray Serve REST API to run and compare **40+ state-of-the-art sparse, semi-dense, and dense image matching algorithms** (**66+ enabled presets**).
 
-https://github.com/Vincentqyw/image-matching-webui/assets/18531182/263534692-c3484d1b-cc00-4fdc-9b31-e5b7af07ecd9
+### Key Features
+- **Unified Model Zoo**: Compare sparse pipelines (`DISK + LightGlue`, `SuperPoint + LightGlue`, `ALIKED + LightGlue`, `XFeat + LightGlue`, `RaCo + LightGlue`, `FlexGlue`, `RIPE++`, `RDD`, `LiftFeat`) and dense/end-to-end matchers (`RoMa`, `RoMaV2`, `LoMa`, `MINIMA`, `EfficientLoFTR`, `MASt3R`, `DUSt3R`, `XoFTR`, `GlueStick`) in one interface.
+- **Curated Challenge Galleries**: Built-in **HardMatch**, **Fisheye**, and **Classic Sacre Coeur** galleries downloaded automatically on demand.
+- **Geometric Verification & Warping**: Interactive RANSAC filtering via OpenCV (`USAC_MAGSAC`, `RANSAC`, `PROSAC`, etc.) and `poselib`, with Fundamental & Homography estimation and warped-pair alignment preview.
+- **Fast Visualization & Memory-Aware Cache**: OpenCV-accelerated rendering paired with a GPU/CPU LRU model cache (`ModelCache`) to avoid OOM and keep interaction snappy.
+- **Python SDK & REST API**: Match images in a few lines with `ImageMatchingAPI("disk+lightglue")` or serve `/v1/match`, `/v1/match/base64`, `/v1/extract`, and `/v1/matchers` via FastAPI or Ray Serve.
 
-The tool currently supports various popular image matching algorithms, namely:
+**Try online & explore docs:**
+- 🤗 **[Hugging Face Space](https://huggingface.co/spaces/Realcat/image-matching-webui)** — interactive online demo (ZeroGPU)
+- 📊 **[Documentation & Live Usage Stats](https://vincentqyw.github.io/image-matching-webui/)** — User Guide, API Reference, and anonymous Space matcher leaderboard *(counts matcher key & name only — no images, IPs, or user identifiers)*
+
+---
+
+## Demo
+
+![Image Matching WebUI Walkthrough](assets/demo.gif)
+
+Watch the full HD walkthrough video in [`assets/video.mp4`](assets/video.mp4).
+
+![Image Matching WebUI Interface](assets/gui.jpg)
+
+---
+
+## Quick Start
+
+> Requires **Python 3.10–3.12** (`>=3.10,<3.13`).
+
+### 1. Install via pip (Recommended)
+
+```bash
+pip install imcui
+imcui
+```
+
+### 2. Install from Source
+
+```bash
+git clone --recursive https://github.com/Vincentqyw/image-matching-webui.git
+cd image-matching-webui
+conda env create -f environment.yaml
+conda activate imcui
+pip install -e .
+python app.py
+```
+
+### 3. Docker Compose ([Docker Hub](https://hub.docker.com/r/vincentqin/image-matching-webui))
+
+```bash
+docker pull vincentqin/image-matching-webui:latest
+
+# Gradio WebUI (http://localhost:7860)
+docker-compose up webui
+
+# REST API + Swagger UI (http://localhost:8001/docs)
+docker-compose up api
+```
+
+<details>
+<summary>More Docker Compose commands</summary>
+
+```bash
+docker-compose up --build webui   # Build and start WebUI
+docker-compose up -d webui        # Run in background
+docker-compose logs -f webui      # Follow logs
+docker-compose stop webui         # Stop service
+docker-compose down               # Remove containers
+```
+
+</details>
+
+Then open `http://localhost:7860` for the WebUI, or `http://localhost:8001/docs` for the interactive API docs.
+
+---
+
+## Python SDK & REST API
+
+See [docs/API.md](docs/API.md) or the online **[API Reference](https://vincentqyw.github.io/image-matching-webui/api.html)** for full details.
+
+### Python SDK
+
+```python
+import cv2
+from imcui.api import ImageMatchingAPI
+
+api = ImageMatchingAPI("disk+lightglue", device="cuda", max_keypoints=2048)
+img0 = cv2.imread("tests/data/02928139_3448003521.jpg")[:, :, ::-1]
+img1 = cv2.imread("tests/data/17295357_9106075285.jpg")[:, :, ::-1]
+
+pred = api.match(img0, img1, ransac=True)
+print("Raw:", len(pred["mkeypoints0_orig"]), "RANSAC:", len(pred["mmkeypoints0_orig"]))
+api.visualize(log_path="experiments/demo")
+```
+
+### REST API Server (FastAPI + Optional Ray Serve)
+
+```bash
+# Single-process FastAPI server (default: http://0.0.0.0:8001, Swagger at /docs)
+python -m imcui.api.server
+
+# Multi-replica Ray Serve cluster
+python -m imcui.api.server --backend ray --config imcui/config/api.yaml
+```
+
+Query via `curl` or `ImageMatchingClient`:
+
+```bash
+curl -X POST "http://127.0.0.1:8001/v1/match?matcher=disk%2Blightglue&ransac=true" \
+  -F "image0=@tests/data/02928139_3448003521.jpg" \
+  -F "image1=@tests/data/17295357_9106075285.jpg"
+```
+
+```python
+from imcui.api.client import ImageMatchingClient
+
+client = ImageMatchingClient("http://127.0.0.1:8001")
+res = client.match(
+    "tests/data/02928139_3448003521.jpg",
+    "tests/data/17295357_9106075285.jpg",
+    matcher="disk+lightglue",
+)
+```
+
+> `railway.toml` is preconfigured to deploy the REST API server via `python -m imcui.api.server`.
+
+---
+
+## Command Line Interface
+
+```bash
+imcui                          # Launch WebUI with defaults (0.0.0.0:7860)
+imcui -s 127.0.0.1 -p 8080     # Custom host and port
+imcui -c path/to/app.yaml      # Custom matcher config
+imcui --download-examples      # Pre-download HardMatch, Fisheye & Classic galleries
+imcui --version                # Show installed imcui version
+```
+
+<details>
+<summary>All CLI options &amp; config resolution order</summary>
+
+| Option | Short | Default | Description |
+|--------|-------|---------|-------------|
+| `--server-name` | `-s` | `0.0.0.0` | Hostname or IP address to bind the server to |
+| `--server-port` | `-p` | `7860` | Port number to run the WebUI server on |
+| `--config` | `-c` | Auto-detected | Path to custom configuration YAML file |
+| `--example-data-root` | `-d` | User cache | Root directory for Classic example datasets |
+| `--download-examples` | | `False` | Download HardMatch, Fisheye, and Classic galleries and exit |
+| `--verbose` | `-v` | `False` | Enable verbose startup logs |
+| `--version` | | | Show version information and exit |
+
+**Config resolution order:** `--config` → `./app.yaml` → `./config/app.yaml` → package default (`imcui/config/app.yaml`).
+
+</details>
+
+---
+
+## Supported Algorithms
 
 | Algorithm        | Supported | Conference/Journal | Year | GitHub Link |
 |------------------|-----------|--------------------|------|-------------|
@@ -39,271 +192,96 @@ The tool currently supports various popular image matching algorithms, namely:
 | RaCo           | ✅ | 3DV     | 2026 | [Link](https://github.com/cvg/RaCo) |
 | REDI-Match     | ✅ | ARXIV   | 2026 | [Link](https://github.com/YinjiGe/REDI-Match) |
 | RIPE++         | ✅ | ECCV    | 2026 | [Link](https://github.com/fraunhoferhhi/RIPEpp) |
-| RIPE           | ✅ | ICCV    | 2025 | [Link](https://github.com/fraunhoferhhi/RIPE)  |
-| RDD            | ✅ | CVPR    | 2025 | [Link](https://github.com/xtcpete/rdd)  |
-| LiftFeat       | ✅ | ICRA    | 2025 | [Link](https://github.com/lyp-deeplearning/LiftFeat) |
 | DaD            | ✅ | ARXIV   | 2025 | [Link](https://github.com/Parskatt/dad) |
-| MINIMA         | ✅ | ARXIV   | 2024 | [Link](https://github.com/LSXI7/MINIMA) |
-| XoFTR          | ✅ | CVPR    | 2024 | [Link](https://github.com/OnderT/XoFTR) |
-| EfficientLoFTR | ✅ | CVPR    | 2024 | [Link](https://github.com/zju3dv/EfficientLoFTR) |
-| MASt3R         | ✅ | CVPR    | 2024 | [Link](https://github.com/naver/mast3r) |
-| DUSt3R         | ✅ | CVPR    | 2024 | [Link](https://github.com/naver/dust3r) |
-| OmniGlue       | ✅ | CVPR    | 2024 | [Link](https://github.com/Vincentqyw/omniglue-onnx) |
-| XFeat          | ✅ | CVPR    | 2024 | [Link](https://github.com/verlab/accelerated_features) |
-| RoMa           | ✅ | CVPR    | 2024 | [Link](https://github.com/Vincentqyw/RoMa) |
+| LiftFeat       | ✅ | ICRA    | 2025 | [Link](https://github.com/lyp-deeplearning/LiftFeat) |
+| RDD            | ✅ | CVPR    | 2025 | [Link](https://github.com/xtcpete/rdd) |
+| RIPE           | ✅ | ICCV    | 2025 | [Link](https://github.com/fraunhoferhhi/RIPE) |
+| RoMaV2         | ✅ | ARXIV   | 2025 | [Link](https://github.com/Parskatt/RoMaV2) |
+| SE2-LoFTR      | ✅ | 3DV     | 2025 | [Link](https://github.com/abharadwaj-1234/SE2-LoFTR) |
 | DeDoDe         | ✅ | 3DV     | 2024 | [Link](https://github.com/Parskatt/DeDoDe) |
-| Mickey         | ❌ | CVPR    | 2024 | [Link](https://github.com/nianticlabs/mickey) |
+| DUSt3R         | ✅ | CVPR    | 2024 | [Link](https://github.com/naver/dust3r) |
+| EfficientLoFTR | ✅ | CVPR    | 2024 | [Link](https://github.com/zju3dv/efficientloftr) |
 | GIM            | ✅ | ICLR    | 2024 | [Link](https://github.com/xuelunshen/gim) |
+| MASt3R         | ✅ | CVPR    | 2024 | [Link](https://github.com/naver/mast3r) |
+| Mickey         | ❌ | CVPR    | 2024 | [Link](https://github.com/nianticlabs/mickey) |
+| MINIMA         | ✅ | ARXIV   | 2024 | [Link](https://github.com/LSXI7/MINIMA) |
+| OmniGlue       | ✅ | CVPR    | 2024 | [Link](https://github.com/Vincentqyw/omniglue-onnx) |
+| RoMa           | ✅ | CVPR    | 2024 | [Link](https://github.com/Parskatt/RoMa) |
+| XFeat          | ✅ | CVPR    | 2024 | [Link](https://github.com/verlab/accelerated_features) |
+| XoFTR          | ✅ | CVPR    | 2024 | [Link](https://github.com/OnderT/XoFTR) |
 | ALIKED         | ✅ | ICCV    | 2023 | [Link](https://github.com/Shiaoming/ALIKED) |
-| LightGlue      | ✅ | ICCV    | 2023 | [Link](https://github.com/cvg/LightGlue) |
+| ASTR           | ❌ | CVPR    | 2023 | [Link](https://github.com/ASTR2023/ASTR) |
+| ConvMatch      | ❌ | AAAI    | 2023 | [Link](https://github.com/SuhZhang/ConvMatch) |
 | DarkFeat       | ✅ | AAAI    | 2023 | [Link](https://github.com/THU-LYJ-Lab/DarkFeat) |
+| DeepLSD        | ❌ | CVPR    | 2023 | [Link](https://github.com/cvg/DeepLSD) |
+| DKM            | ✅ | CVPR    | 2023 | [Link](https://github.com/Parskatt/DKM) |
+| GlueStick      | ✅ | ICCV    | 2023 | [Link](https://github.com/cvg/GlueStick) |
+| IMP            | ✅ | CVPR    | 2023 | [Link](https://github.com/feixue94/imp-release) |
+| LightGlue      | ✅ | ICCV    | 2023 | [Link](https://github.com/cvg/LightGlue) |
+| MatchFormer    | ✅ | ARXIV   | 2023 | [Link](https://github.com/jamycheung/MatchFormer) |
+| NCMNet         | ❌ | CVPR    | 2023 | [Link](https://github.com/xinliu29/NCMNet) |
+| SEM            | ❌ | CVPR    | 2023 | [Link](https://github.com/SEM2023/SEM) |
 | SFD2           | ✅ | CVPR    | 2023 | [Link](https://github.com/feixue94/sfd2) |
 | SphereGlue     | ✅ | CVPRW   | 2023 | [Link](https://github.com/vishalsharbidar/SphereGlue) |
-| IMP            | ✅ | CVPR    | 2023 | [Link](https://github.com/feixue94/imp-release) |
-| ASTR           | ❌ | CVPR    | 2023 | [Link](https://github.com/ASTR2023/ASTR) |
-| SEM            | ❌ | CVPR    | 2023 | [Link](https://github.com/SEM2023/SEM) |
-| DeepLSD        | ❌ | CVPR    | 2023 | [Link](https://github.com/cvg/DeepLSD) |
-| GlueStick      | ✅ | ICCV    | 2023 | [Link](https://github.com/cvg/GlueStick) |
-| ConvMatch      | ❌ | AAAI    | 2023 | [Link](https://github.com/SuhZhang/ConvMatch) |
-| LoFTR          | ✅ | CVPR    | 2021 | [Link](https://github.com/zju3dv/LoFTR) |
-| SOLD2          | ✅ | CVPR    | 2021 | [Link](https://github.com/cvg/SOLD2) |
-| LineTR         | ❌ | RA-L    | 2021 | [Link](https://github.com/yosungho/LineTR) |
-| DKM            | ✅ | CVPR    | 2023 | [Link](https://github.com/Parskatt/DKM) |
-| NCMNet         | ❌ | CVPR    | 2023 | [Link](https://github.com/xinliu29/NCMNet) |
-| TopicFM        | ✅ | AAAI    | 2023 | [Link](https://github.com/Vincentqyw/TopicFM) |
+| TopicFM        | ✅ | AAAI    | 2023 | [Link](https://github.com/TruongKhang/TopicFM) |
+| ALIKE          | ✅ | TMM     | 2022 | [Link](https://github.com/Shiaoming/ALIKE) |
 | ASpanFormer    | ✅ | ECCV    | 2022 | [Link](https://github.com/Vincentqyw/ml-aspanformer) |
 | LANet          | ✅ | ACCV    | 2022 | [Link](https://github.com/wangch-g/lanet) |
-| LISRD          | ✅ | ECCV    | 2022 | [Link](https://github.com/rpautrat/LISRD) |
 | REKD           | ❌ | CVPR    | 2022 | [Link](https://github.com/bluedream1121/REKD) |
-| CoTR           | ✅ | ICCV    | 2021 | [Link](https://github.com/ubc-vision/COTR) |
-| ALIKE          | ✅ | TMM     | 2022 | [Link](https://github.com/Shiaoming/ALIKE) |
+| CoTR           | ❌ | ICCV    | 2021 | [Link](https://github.com/ubc-vision/COTR) |
+| LineTR         | ❌ | RA-L    | 2021 | [Link](https://github.com/yosungho/LineTR) |
+| LoFTR          | ✅ | CVPR    | 2021 | [Link](https://github.com/zju3dv/LoFTR) |
 | RoRD           | ✅ | IROS    | 2021 | [Link](https://github.com/UditSinghParihar/RoRD) |
 | SGMNet         | ✅ | ICCV    | 2021 | [Link](https://github.com/vdvchen/SGMNet) |
-| SuperPoint     | ✅ | CVPRW   | 2018 | [Link](https://github.com/magicleap/SuperPointPretrainedNetwork) |
+| SOLD2          | ❌ | CVPR    | 2021 | [Link](https://github.com/cvg/SOLD2) |
+| DISK           | ✅ | NeurIPS | 2020 | [Link](https://github.com/cvlab-epfl/disk) |
+| LISRD          | ✅ | ECCV    | 2020 | [Link](https://github.com/rpautrat/LISRD) |
 | SuperGlue      | ✅ | CVPR    | 2020 | [Link](https://github.com/magicleap/SuperGluePretrainedNetwork) |
 | D2Net          | ✅ | CVPR    | 2019 | [Link](https://github.com/Vincentqyw/d2-net) |
-| R2D2           | ✅ | NeurIPS | 2019 | [Link](https://github.com/naver/r2d2) |
-| DISK           | ✅ | NeurIPS | 2020 | [Link](https://github.com/cvlab-epfl/disk) |
 | Key.Net        | ❌ | ICCV    | 2019 | [Link](https://github.com/axelBarroso/Key.Net) |
 | OANet          | ❌ | ICCV    | 2019 | [Link](https://github.com/zjhthu/OANet) |
+| R2D2           | ✅ | NeurIPS | 2019 | [Link](https://github.com/naver/r2d2) |
 | SOSNet         | ✅ | CVPR    | 2019 | [Link](https://github.com/scape-research/SOSNet) |
+| SuperPoint     | ✅ | CVPRW   | 2018 | [Link](https://github.com/magicleap/SuperPointPretrainedNetwork) |
 | HardNet        | ✅ | NeurIPS | 2017 | [Link](https://github.com/DagnyT/hardnet) |
 | SIFT           | ✅ | IJCV    | 2004 | [Link](https://docs.opencv.org/4.x/da/df5/tutorial_py_sift_intro.html) |
 
+---
 
-## How to use
+## Development & Contributing
 
-### HuggingFace / Lightning AI
-
-Just try it on <a href='https://huggingface.co/spaces/Realcat/image-matching-webui'><img src='https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Spaces-blue'></a>
-<a target="_blank" href="https://lightning.ai/realcat/studios/image-matching-webui">
-  <img src="https://pl-bolts-doc-images.s3.us-east-2.amazonaws.com/app-2/studio-badge.svg" alt="Open In Studio"/>
-</a>
-
-or deploy it locally following the instructions below.
-
-Each matcher run on the hosted Space is counted anonymously (matcher key and
-display name only — no images, IPs, or user identifiers). The live leaderboard
-is at **[imcui usage statistics](https://vincentqyw.github.io/image-matching-webui/)**.
-
-### Requirements
-
-- [Python 3.10+](https://www.python.org/downloads/)
-
-#### Install from pip [NEW]
-
-Update: now support install from [pip](https://pypi.org/project/imcui), just run:
-
-```bash
-pip install imcui
-```
-
-#### Install from source
-
-``` bash
-git clone --recursive https://github.com/Vincentqyw/image-matching-webui.git
-cd image-matching-webui
-conda env create -f environment.yaml
-conda activate imcui
-pip install -e .
-```
-
-or using [docker](https://hub.docker.com/r/vincentqin/image-matching-webui):
-
-```bash
-docker pull vincentqin/image-matching-webui:latest
-
-# Start the WebUI service
-docker-compose up webui
-
-# Or run in the background
-docker-compose up -d webui
-```
+- **Architecture & Extending**: See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [CLAUDE.md](CLAUDE.md), and `.claude/skills/integrate-matcher/SKILL.md`.
+- **Model Template**: Implement a `BaseModel` wrapper following [`imcui/hloc/extractors/example.py`](imcui/hloc/extractors/example.py), register it in [`imcui/hloc/configs/extractors.py`](imcui/hloc/configs/extractors.py) / [`imcui/hloc/configs/matchers.py`](imcui/hloc/configs/matchers.py), and add an entry to `matcher_zoo` in `imcui/config/app.yaml`.
+- **Checkpoints**: Hosted on Hugging Face at [Realcat/imcui_checkpoints](https://huggingface.co/Realcat/imcui_checkpoints).
 
 <details>
-<summary><strong>More Docker Compose Commands</strong> (click to expand)</summary>
+<summary>Git submodules &amp; pre-commit commands</summary>
 
 ```bash
-# Build and start the WebUI service
-docker-compose up --build webui
+# Initialize / update submodules
+git submodule update --init --recursive
+git submodule update --remote
 
-# Check the status of the WebUI service
-docker-compose ps webui
-
-# View logs for the WebUI service
-docker-compose logs webui
-docker-compose logs -f webui  # Follow logs in real time
-
-# Stop the WebUI service
-docker-compose stop webui
-
-# Restart the WebUI service
-docker-compose restart webui
-
-# Remove the WebUI service container
-docker-compose rm webui
-
-# Remove all containers
-docker-compose down
-
-```
-</details>
-
-### Deploy to Railway
-
-Deploy to [Railway](https://railway.app/), setting up a `Custom Start Command` in `Deploy` section:
-
-``` bash
-python -m imcui.api.server
-```
-
-### Run demo
-``` bash
-# Using the package CLI (recommended)
-imcui
-
-# Or using the direct script
-python app.py
-```
-then open http://localhost:7860 in your browser.
-
-![](assets/gui.jpg)
-
-### Command Line Interface
-
-The `imcui` package provides a powerful command-line interface with various options:
-
-#### Basic Usage
-
-<details>
-<summary><strong>Basic Usage Commands</strong> (click to expand)</summary>
-
-```bash
-# Install the package
-pip install imcui
-
-# Run with default settings
-imcui
-
-# Run with verbose output
-imcui --verbose
-
-# Run on a specific port
-imcui -p 7860
-
-# Run on a specific host
-imcui -s 127.0.0.1
-
-# Help
-imcui --help
-```
-</details>
-
-
-#### Command Line Options
-
-<details>
-<summary><strong>Basic Usage Commands</strong> (click to expand)</summary>
-
-| Option | Short | Default | Description |
-|--------|-------|---------|-------------|
-| `--server-name` | `-s` | `0.0.0.0` | Hostname or IP address to bind the server to |
-| `--server-port` | `-p` | `7860` | Port number to run the server on |
-| `--config` | `-c` | Auto-detected | Path to custom configuration YAML file |
-| `--example-data-root` | `-d` | Auto-download to user cache | Root directory containing example datasets |
-| `--verbose` | `-v` | `False` | Enable verbose output for debugging |
-| `--version` | | | Show version information and exit |
-
-</details>
-
-
-### Add your own feature / matcher
-
-I provide an example to add local feature in [imcui/hloc/extractors/example.py](imcui/hloc/extractors/example.py). Then add feature settings in `confs` in file [imcui/hloc/extract_features.py](imcui/hloc/extract_features.py). Last step is adding some settings to `matcher_zoo` in your configuration file.
-
-For a detailed step-by-step guide, see [CLAUDE.md](CLAUDE.md) and the integrate-matcher skill at `.claude/skills/integrate-matcher/SKILL.md`.
-
-**Configuration file locations (in priority order):**
-1. Custom config file specified with `--config` parameter
-2. `config.yaml` in current directory
-3. `config/config.yaml` in current directory
-4. Package default config (`imcui/config/app.yaml`)
-
-### Upload models
-
-IMCUI hosts all models on [Huggingface](https://huggingface.co/Realcat/imcui_checkpoints).  You can upload your model to Huggingface and add it to the [Realcat/imcui_checkpoints](https://huggingface.co/Realcat/imcui_checkpoints) repository.
-
-
-## Contributions welcome!
-
-External contributions are very much welcome. Please follow the [PEP8 style guidelines](https://www.python.org/dev/peps/pep-0008/) using a linter like flake8. This is a non-exhaustive list of features that might be valuable additions:
-
-- [x] support pip install command
-- [x] add [CPU CI](.github/workflows/ci.yml)
-- [x] add webcam support
-- [x] add [line feature matching](https://github.com/Vincentqyw/LineSegmentsDetection) algorithms
-- [x] example to add a new feature extractor / matcher
-- [x] ransac to filter outliers
-- [ ] add [rotation images](https://github.com/pidahbus/deep-image-orientation-angle-detection) options before matching
-- [ ] support export matches to colmap ([#issue 6](https://github.com/Vincentqyw/image-matching-webui/issues/6))
-- [x] add config file to set default parameters
-- [x] dynamically load models and reduce GPU overload
-
-Adding local features / matchers as submodules is very easy. For example, to add the [GlueStick](https://github.com/cvg/GlueStick):
-
-``` bash
+# Add a new submodule
 git submodule add https://github.com/cvg/GlueStick.git imcui/third_party/GlueStick
+
+# Run lints & formatting
+pre-commit run -a
 ```
 
-If remote submodule repositories are updated, don't forget to pull submodules with:
-
-``` bash
-git submodule update --init --recursive  # init and download
-git submodule update --remote  # update
-```
-
-If you only want to update one submodule, use `git submodule update --remote imcui/third_party/GlueStick`.
-
-To remove a submodule, follow these steps:
-
-<details>
-<summary><strong>More Remove Submodule Commands</strong> (click to expand)</summary>
-
-``` bash
-git submodule deinit -f imcui/third_party/GlueStick
-git rm -f imcui/third_party/GlueStick
-rm -rf .git/modules/imcui/third_party/GlueStick
-git add .gitmodules && \
-git commit -m "Remove submodule imcui/third_party/dust3r"
-```
 </details>
 
+### Roadmap
+- [x] `pip install imcui` and `imcui` CLI
+- [x] CPU CI & unit tests
+- [x] Webcam & clipboard image input
+- [x] RANSAC geometric verification & warped-pair preview
+- [x] GPU/CPU memory-aware model LRU cache
+- [x] FastAPI + Ray Serve REST API & Python SDK
+- [ ] Pre-matching orientation detection ([deep-image-orientation-angle-detection](https://github.com/pidahbus/deep-image-orientation-angle-detection))
+- [ ] Export matches to COLMAP ([#6](https://github.com/Vincentqyw/image-matching-webui/issues/6))
 
-To format code before committing, run:
-
-```bash
-pre-commit run -a  # Auto-checks and fixes
-```
+---
 
 ## Contributors
 
@@ -312,18 +290,10 @@ pre-commit run -a  # Auto-checks and fixes
 </a>
 
 ## Resources
+- [Documentation & Live Matcher Usage](https://vincentqyw.github.io/image-matching-webui/)
 - [Image Matching: Local Features & Beyond](https://image-matching-workshop.github.io)
 - [Long-term Visual Localization](https://www.visuallocalization.net)
 
 ## Acknowledgement
 
-This code is built based on [Hierarchical-Localization](https://github.com/cvg/Hierarchical-Localization). We express our gratitude to the authors for their valuable source code.
-
-[contributors-shield]: https://img.shields.io/github/contributors/Vincentqyw/image-matching-webui.svg?style=for-the-badge
-[contributors-url]: https://github.com/Vincentqyw/image-matching-webui/graphs/contributors
-[forks-shield]: https://img.shields.io/github/forks/Vincentqyw/image-matching-webui.svg?style=for-the-badge
-[forks-url]: https://github.com/Vincentqyw/image-matching-webui/network/members
-[stars-shield]: https://img.shields.io/github/stars/Vincentqyw/image-matching-webui.svg?style=for-the-badge
-[stars-url]: https://github.com/Vincentqyw/image-matching-webui/stargazers
-[issues-shield]: https://img.shields.io/github/issues/Vincentqyw/image-matching-webui.svg?style=for-the-badge
-[issues-url]: https://github.com/Vincentqyw/image-matching-webui/issues
+This project is built upon [Hierarchical-Localization (hloc)](https://github.com/cvg/Hierarchical-Localization). We thank all upstream authors and contributors for making their algorithms open source.

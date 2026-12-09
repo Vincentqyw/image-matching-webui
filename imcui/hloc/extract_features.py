@@ -103,7 +103,7 @@ class ImageDataset(torch.utils.data.Dataset):
         return len(self.names)
 
 
-def extract(model, image_0, conf):
+def extract(model, image_0, conf, device: Optional[Union[str, torch.device]] = None):
     default_conf = {
         "grayscale": True,
         "resize_max": 1024,
@@ -115,7 +115,8 @@ def extract(model, image_0, conf):
         "interpolation": "cv2_area",
     }
     conf = SimpleNamespace(**{**default_conf, **conf})
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if device is None:
+        device = "cuda" if torch.cuda.is_available() else "cpu"
 
     def preprocess(image: np.ndarray, conf: SimpleNamespace):
         image = image.astype(np.float32, copy=False)
@@ -181,7 +182,7 @@ def main(
     overwrite: bool = False,
 ) -> Path:
     logger.info(
-        "Extracting local features with configuration:" f"\n{pprint.pformat(conf)}"
+        f"Extracting local features with configuration:\n{pprint.pformat(conf)}"
     )
 
     dataset = ImageDataset(image_dir, conf["preprocessing"], image_list)

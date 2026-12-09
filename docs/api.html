@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>imcui — Python &amp; REST API Reference</title>
+    <meta
+      name="description"
+      content="Reference for ImageMatchingAPI, ImageMatchingClient, and FastAPI / Ray Serve REST endpoints."
+    />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="index.html">
+          <span class="brand-mark">IM</span>
+          <span class="brand-name">imcui</span>
+          <span class="ver-pill">v0.2.5</span>
+        </a>
+        <nav class="nav-primary" aria-label="Documentation">
+          <a href="index.html">Usage Stats</a>
+          <a href="guide.html">Guide</a>
+          <a class="active" href="api.html">API Reference</a>
+        </nav>
+        <div class="nav-utils">
+          <a href="https://github.com/Vincentqyw/image-matching-webui">GitHub</a>
+          <a href="https://huggingface.co/spaces/Realcat/image-matching-webui">HF Space</a>
+          <a href="https://pypi.org/project/imcui">PyPI</a>
+          <button class="theme-btn" id="theme-toggle" type="button" title="Toggle theme">☀</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="docs-shell">
+      <aside class="sidebar" aria-label="On this page">
+        <p class="sidebar-label">API Reference</p>
+        <ul class="toc-list">
+          <li><a href="#quickstart">Quick Start</a></li>
+          <li><a href="#sdk-methods">SDK Methods</a></li>
+          <li><a href="#rest-server">Start Server</a></li>
+          <li><a href="#endpoints">REST Endpoints</a></li>
+          <li><a href="#python-client">HTTP Client &amp; CLI</a></li>
+        </ul>
+        <div class="sidebar-card">
+          <strong>Interactive Swagger UI</strong>
+          <p>Start the server locally and open <code>/docs</code> to test endpoints in your browser.</p>
+          <a class="sidebar-link" href="guide.html">Installation Guide →</a>
+        </div>
+      </aside>
+
+      <main class="doc-content">
+        <header class="doc-header">
+          <p class="eyebrow">API Reference · Python SDK &amp; REST</p>
+          <h1>Programmatic <span class="accent-word">Image Matching</span></h1>
+          <p class="lede">
+            Match images in 4 lines of Python with <code>ImageMatchingAPI</code>, or serve
+            any of 66+ matchers over HTTP via FastAPI and optional Ray Serve replication.
+          </p>
+        </header>
+
+        <section class="doc-section" id="quickstart">
+          <h2>Quick Start</h2>
+          <p class="section-sub">Switch between the in-process Python SDK, REST cURL, and the Python HTTP client.</p>
+
+          <div class="tabs" data-tabs>
+            <div class="tab-bar" role="tablist">
+              <button class="tab-btn active" role="tab" aria-selected="true">Python SDK</button>
+              <button class="tab-btn" role="tab" aria-selected="false">REST (cURL)</button>
+              <button class="tab-btn" role="tab" aria-selected="false">Python Client</button>
+            </div>
+
+            <div class="tab-panel">
+              <div class="code-block">
+                <div class="code-head">
+                  <span class="code-lang">python</span>
+                  <button class="copy-btn" type="button">Copy</button>
+                </div>
+                <pre><code data-lang="python">import cv2
+from imcui.api import ImageMatchingAPI
+
+# Load any enabled sparse or dense matcher by key
+api = ImageMatchingAPI("disk+lightglue", device="cuda", max_keypoints=2048)
+
+img0 = cv2.imread("tests/data/02928139_3448003521.jpg")[:, :, ::-1]
+img1 = cv2.imread("tests/data/17295357_9106075285.jpg")[:, :, ::-1]
+
+# Match + RANSAC verification (per-call overrides stay isolated)
+pred = api.match(img0, img1, ransac=True, max_keypoints=2048)
+print("Raw:", len(pred["mkeypoints0_orig"]), "RANSAC:", len(pred["mmkeypoints0_orig"]))
+
+# Render RGB figures (and optionally save PNGs to disk)
+figs = api.visualize(log_path="experiments/demo")</code></pre>
+              </div>
+            </div>
+
+            <div class="tab-panel" hidden>
+              <div class="code-block">
+                <div class="code-head">
+                  <span class="code-lang">bash</span>
+                  <button class="copy-btn" type="button">Copy</button>
+                </div>
+                <pre><code data-lang="bash"># Match two images using any matcher key from /v1/matchers
+curl -X POST "http://127.0.0.1:8001/v1/match?matcher=disk%2Blightglue&amp;ransac=true&amp;max_keypoints=2048" \
+  -F "image0=@tests/data/02928139_3448003521.jpg" \
+  -F "image1=@tests/data/17295357_9106075285.jpg"</code></pre>
+              </div>
+            </div>
+
+            <div class="tab-panel" hidden>
+              <div class="code-block">
+                <div class="code-head">
+                  <span class="code-lang">python</span>
+                  <button class="copy-btn" type="button">Copy</button>
+                </div>
+                <pre><code data-lang="python">from imcui.api.client import ImageMatchingClient
+
+client = ImageMatchingClient("http://127.0.0.1:8001")
+res = client.match(
+    "tests/data/02928139_3448003521.jpg",
+    "tests/data/17295357_9106075285.jpg",
+    matcher="disk+lightglue",
+    ransac=True,
+    max_keypoints=2048,
+)
+print("RANSAC inliers:", res["num_ransac_matches"])</code></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="doc-section" id="sdk-methods">
+          <h2>Python SDK Methods</h2>
+          <p class="section-sub">Core interface exposed by <code>imcui.api.ImageMatchingAPI</code>.</p>
+
+          <div class="method-list">
+            <div class="method-card">
+              <div class="method-sig">
+                <span class="method-name">ImageMatchingAPI</span><span class="method-args">(conf="disk+lightglue", device=None, detect_threshold=None, max_keypoints=None, match_threshold=None)</span>
+              </div>
+              <p class="method-desc">
+                Initialize from any <code>matcher_zoo</code> key or a custom config dictionary. Use <code>.from_matcher(key, config_path=...)</code> for custom <code>app.yaml</code> files.
+              </p>
+              <div class="chip-row">
+                <span class="chip">sparse &amp; dense</span>
+                <span class="chip">auto device</span>
+                <span class="chip">non-mutating config</span>
+              </div>
+            </div>
+
+            <div class="method-card">
+              <div class="method-sig">
+                <span class="method-name">api.match</span><span class="method-args">(img0, img1, *, ransac=None, ransac_method=None, ransac_reproj_threshold=None, match_threshold=None, max_keypoints=None, keypoint_threshold=None)</span>
+              </div>
+              <p class="method-desc">
+                Match two RGB or grayscale NumPy arrays (<code>uint8</code> or <code>[0, 1]</code> float). Equivalent to <code>api(img0, img1)</code>; per-call overrides are automatically restored.
+              </p>
+              <div class="chip-row">
+                <span class="chip">keypoints*_orig</span>
+                <span class="chip">mkeypoints*_orig</span>
+                <span class="chip">mmkeypoints*_orig</span>
+                <span class="chip">mconf / mmconf</span>
+                <span class="chip">H &amp; geom_info</span>
+              </div>
+            </div>
+
+            <div class="method-card">
+              <div class="method-sig">
+                <span class="method-name">api.extract</span><span class="method-args">(img0, max_keypoints=None, keypoint_threshold=None, binarize=False)</span>
+              </div>
+              <p class="method-desc">
+                Extract local keypoints, descriptors, and scores from a single image (sparse matchers only).
+              </p>
+              <div class="chip-row">
+                <span class="chip">keypoints_orig</span>
+                <span class="chip">descriptors</span>
+                <span class="chip">scores</span>
+              </div>
+            </div>
+
+            <div class="method-card">
+              <div class="method-sig">
+                <span class="method-name">api.visualize</span><span class="method-args">(log_path=None)</span>
+              </div>
+              <p class="method-desc">
+                Render keypoints, raw matches, and RANSAC inliers as RGB arrays and optionally save PNGs to <code>log_path</code>.
+              </p>
+              <div class="chip-row">
+                <span class="chip">keypoints</span>
+                <span class="chip">matches_raw</span>
+                <span class="chip">matches_ransac</span>
+              </div>
+            </div>
+
+            <div class="method-card">
+              <div class="method-sig">
+                <span class="method-name">ImageMatchingAPI.available_matchers</span><span class="method-args">(config_path=None, enabled_only=True)</span>
+              </div>
+              <p class="method-desc">
+                Return metadata for all configured matchers from <code>app.yaml</code>.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="doc-section" id="rest-server">
+          <h2>Start the REST Server</h2>
+          <p class="section-sub">Single-process FastAPI + Uvicorn by default, or multi-replica Ray Serve.</p>
+
+          <div class="tabs" data-tabs>
+            <div class="tab-bar" role="tablist">
+              <button class="tab-btn active" role="tab" aria-selected="true">FastAPI (Default)</button>
+              <button class="tab-btn" role="tab" aria-selected="false">Uvicorn ASGI</button>
+              <button class="tab-btn" role="tab" aria-selected="false">Ray Serve</button>
+            </div>
+            <div class="tab-panel">
+              <div class="code-block">
+                <div class="code-head">
+                  <span class="code-lang">bash</span>
+                  <button class="copy-btn" type="button">Copy</button>
+                </div>
+                <pre><code data-lang="bash"># Starts on 0.0.0.0:8001 using imcui/config/api.yaml
+python -m imcui.api.server --host 0.0.0.0 --port 8001</code></pre>
+              </div>
+            </div>
+            <div class="tab-panel" hidden>
+              <div class="code-block">
+                <div class="code-head">
+                  <span class="code-lang">bash</span>
+                  <button class="copy-btn" type="button">Copy</button>
+                </div>
+                <pre><code data-lang="bash"># Lazy-loads the default matcher on first request
+uvicorn imcui.api.server:app --host 0.0.0.0 --port 8001</code></pre>
+              </div>
+            </div>
+            <div class="tab-panel" hidden>
+              <div class="code-block">
+                <div class="code-head">
+                  <span class="code-lang">bash</span>
+                  <button class="copy-btn" type="button">Copy</button>
+                </div>
+                <pre><code data-lang="bash">python -m imcui.api.server --backend ray --config imcui/config/api.yaml</code></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="doc-section" id="endpoints">
+          <h2>REST Endpoints</h2>
+          <p class="section-sub">OpenAPI Swagger UI is available at <code>/docs</code> and ReDoc at <code>/redoc</code>.</p>
+
+          <div class="endpoint">
+            <div class="endpoint-head">
+              <span class="badge badge-get">GET</span>
+              <code class="endpoint-path">/health</code>
+              <span class="chip">also GET / &amp; /version</span>
+            </div>
+            <p class="endpoint-desc">Returns server status, active compute device, default matcher, and currently cached LRU matchers.</p>
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-lang">bash</span>
+                <button class="copy-btn" type="button">Copy</button>
+              </div>
+              <pre><code data-lang="bash">curl http://127.0.0.1:8001/health</code></pre>
+            </div>
+          </div>
+
+          <div class="endpoint">
+            <div class="endpoint-head">
+              <span class="badge badge-get">GET</span>
+              <code class="endpoint-path">/v1/matchers</code>
+            </div>
+            <p class="endpoint-desc">Lists all enabled matchers from <code>app.yaml</code> with paper, GitHub link, and sparse/dense flag.</p>
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-lang">bash</span>
+                <button class="copy-btn" type="button">Copy</button>
+              </div>
+              <pre><code data-lang="bash">curl http://127.0.0.1:8001/v1/matchers</code></pre>
+            </div>
+          </div>
+
+          <div class="endpoint">
+            <div class="endpoint-head">
+              <span class="badge badge-post">POST</span>
+              <code class="endpoint-path">/v1/match</code>
+              <span class="chip">multipart/form-data</span>
+            </div>
+            <p class="endpoint-desc">Upload <code>image0</code> and <code>image1</code> with optional query overrides for dynamic matcher selection and RANSAC.</p>
+            <div class="chip-row" style="margin-bottom: 12px">
+              <span class="chip">matcher</span>
+              <span class="chip">ransac=true</span>
+              <span class="chip">ransac_method</span>
+              <span class="chip">ransac_reproj_threshold=8.0</span>
+              <span class="chip">max_keypoints</span>
+              <span class="chip">match_threshold</span>
+            </div>
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-lang">bash</span>
+                <button class="copy-btn" type="button">Copy</button>
+              </div>
+              <pre><code data-lang="bash">curl -X POST "http://127.0.0.1:8001/v1/match?matcher=aliked%2Blightglue&amp;ransac=true" \
+  -F "image0=@tests/data/02928139_3448003521.jpg" \
+  -F "image1=@tests/data/17295357_9106075285.jpg"</code></pre>
+            </div>
+          </div>
+
+          <div class="endpoint">
+            <div class="endpoint-head">
+              <span class="badge badge-post">POST</span>
+              <code class="endpoint-path">/v1/match/base64</code>
+              <span class="chip">application/json</span>
+            </div>
+            <p class="endpoint-desc">Match two base64 strings or <code>data:image/...;base64,...</code> URIs in a JSON payload.</p>
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-lang">json</span>
+                <button class="copy-btn" type="button">Copy</button>
+              </div>
+              <pre><code data-lang="json">{
+  "image0": "&lt;base64-or-data-url&gt;",
+  "image1": "&lt;base64-or-data-url&gt;",
+  "matcher": "superpoint+lightglue",
+  "ransac": true,
+  "ransac_method": "CV2_USAC_MAGSAC",
+  "ransac_reproj_threshold": 8.0,
+  "max_keypoints": 2048
+}</code></pre>
+            </div>
+          </div>
+
+          <div class="endpoint">
+            <div class="endpoint-head">
+              <span class="badge badge-post">POST</span>
+              <code class="endpoint-path">/v1/extract</code>
+              <span class="chip">application/json</span>
+            </div>
+            <p class="endpoint-desc">Batch extract keypoints and descriptors from base64 images (sparse matchers).</p>
+            <div class="code-block">
+              <div class="code-head">
+                <span class="code-lang">json</span>
+                <button class="copy-btn" type="button">Copy</button>
+              </div>
+              <pre><code data-lang="json">{
+  "data": ["&lt;base64-image-0&gt;", "&lt;base64-image-1&gt;"],
+  "max_keypoints": [1024, 1024],
+  "matcher": "sift",
+  "binarize": false
+}</code></pre>
+            </div>
+          </div>
+        </section>
+
+        <section class="doc-section" id="python-client">
+          <h2>HTTP Client &amp; CLI</h2>
+          <p class="section-sub">Call any endpoint from Python or directly from your terminal.</p>
+
+          <div class="code-block">
+            <div class="code-head">
+              <span class="code-lang">bash · CLI helper</span>
+              <button class="copy-btn" type="button">Copy</button>
+            </div>
+            <pre><code data-lang="bash">python -m imcui.api.client --mode match \
+  --image0 tests/data/02928139_3448003521.jpg \
+  --image1 tests/data/17295357_9106075285.jpg \
+  --matcher sift \
+  --out result.json</code></pre>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer>
+      <span>Image Matching WebUI API Reference</span>
+      <span>
+        <a href="index.html">Usage Stats</a> ·
+        <a href="guide.html">Guide</a> ·
+        <a href="https://github.com/Vincentqyw/image-matching-webui">GitHub</a>
+      </span>
+    </footer>
+
+    <script src="docs.js"></script>
+  </body>
+</html>
