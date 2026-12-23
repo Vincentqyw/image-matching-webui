@@ -21,10 +21,10 @@ from .sfm import SfmEngine
 from .utils import (
     GRADIO_VERSION,
     gen_examples,
-    generate_warp_images,
     get_matcher_zoo,
     load_config,
     ransac_zoo,
+    rewarp_from_state,
     run_matching,
     run_ransac,
     send_to_match,
@@ -520,14 +520,9 @@ class ImageMatchingApp:
 
                     # estimate geo
                     choice_geometry_type.change(
-                        fn=generate_warp_images,
-                        inputs=[
-                            input_image0,
-                            input_image1,
-                            geometry_result,
-                            choice_geometry_type,
-                        ],
-                        outputs=[output_wrapped, geometry_result],
+                        fn=rewarp_from_state,
+                        inputs=[state_cache, choice_geometry_type],
+                        outputs=[output_wrapped],
                     )
             with gr.Tab("Structure from Motion(under-dev)"):
                 sfm_ui = AppSfmUI(  # noqa: F841
